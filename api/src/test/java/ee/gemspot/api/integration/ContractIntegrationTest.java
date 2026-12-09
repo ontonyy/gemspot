@@ -70,6 +70,28 @@ class ContractIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void adminEventCountsGroupEventsByName() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/events")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"audit-aggregate-click\"}"))
+                    .andExpect(status().isAccepted());
+        }
+
+        MvcResult adminLogin = mvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@gemspot.ee\",\"password\":\"admin1234\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String adminToken = json.readTree(adminLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        mvc.perform(get("/admin/events").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'audit-aggregate-click')][0].count").value(2));
+    }
+
+    @Test
     void authRoundTripRegisterLoginMeRefreshRotateReuse401() throws Exception {
         // register → 201 + tokens
         MvcResult reg = mvc.perform(post("/auth/register")
